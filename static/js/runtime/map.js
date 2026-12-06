@@ -49,9 +49,9 @@ this.MicroMap = (function() {
   };
 
   MicroMap.prototype.draw = function(context, x, y, w, h) {
-    var a, c, ctx, k, len, len1, ref1, time;
+    var a, c, ctx, k, len, len1, ref1, ref2, ref3, ref4, time;
     if ((this.animated != null) && this.animated.length > 0) {
-      time = Date.now();
+      time = (ref1 = (ref2 = window.player) != null ? (ref3 = ref2.runtime) != null ? ref3.animation_time : void 0 : void 0) != null ? ref1 : Date.now();
       if ((this.buffer == null) || this.buffer.width !== this.block_width * this.width || this.buffer.height !== this.block_height * this.height) {
         console.info("creating buffer");
         this.buffer = document.createElement("canvas");
@@ -61,9 +61,9 @@ this.MicroMap = (function() {
       ctx = this.buffer.getContext("2d");
       ctx.clearRect(0, 0, this.buffer.width, this.buffer.height);
       ctx.drawImage(this.getCanvas(), 0, 0);
-      ref1 = this.animated;
-      for (k = 0, len1 = ref1.length; k < len1; k++) {
-        a = ref1[k];
+      ref4 = this.animated;
+      for (k = 0, len1 = ref4.length; k < len1; k++) {
+        a = ref4[k];
         len = a.sprite.frames.length;
         c = a.sprite.frames[Math.floor(time / 1000 * a.sprite.fps) % len].canvas;
         if (a.tx != null) {

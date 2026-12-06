@@ -34,7 +34,7 @@ class @MicroMap
 
   draw:(context,x,y,w,h)->
     if @animated? and @animated.length>0
-      time = Date.now()
+      time = window.player?.runtime?.animation_time ? Date.now()
       if not @buffer? or @buffer.width != @block_width*@width or @buffer.height != @block_height*@height
         console.info "creating buffer"
         @buffer = document.createElement "canvas"

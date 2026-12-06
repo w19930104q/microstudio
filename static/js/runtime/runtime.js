@@ -298,6 +298,7 @@ this.Runtime = class Runtime {
     this.last_time = Date.now();
     this.current_frame = 0;
     this.floating_frame = 0;
+    this.animation_time = 0;
     requestAnimationFrame(() => {
       return this.timer();
     });
@@ -536,7 +537,12 @@ this.Runtime = class Runtime {
   //if @current_frame%60 == 0
   //  console.info("fps: #{Math.round(1000/@dt)}")
   updateCall() {
-    var err;
+    var err, update_rate;
+    update_rate = this.vm.context.global.system.update_rate;
+    if ((update_rate == null) || !(update_rate > 0) || !isFinite(update_rate)) {
+      update_rate = 60;
+    }
+    this.animation_time += 1000 / update_rate;
     if (this.vm.runner.triggers_controls_update) {
       if (this.vm.runner.updateControls == null) {
         this.vm.runner.updateControls = () => {

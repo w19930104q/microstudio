@@ -245,6 +245,7 @@ class @Runtime
     @last_time = Date.now()
     @current_frame = 0
     @floating_frame = 0
+    @animation_time = 0
     requestAnimationFrame(()=>@timer())
     @screen.startControl()
     @listener.postMessage
@@ -429,6 +430,11 @@ class @Runtime
     #  console.info("fps: #{Math.round(1000/@dt)}")
 
   updateCall:()->
+    update_rate = @vm.context.global.system.update_rate
+    if not update_rate? or not (update_rate > 0) or not isFinite(update_rate)
+      update_rate = 60
+    @animation_time += 1000/update_rate
+
     if @vm.runner.triggers_controls_update
       if not @vm.runner.updateControls?
         @vm.runner.updateControls = ()=> @updateControls()
