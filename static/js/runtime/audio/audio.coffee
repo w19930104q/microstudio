@@ -134,6 +134,7 @@ class @AudioCore
         sequence: beeps
 
   cancelBeeps:()->
+    @buffer.length = 0
     if @node?
       @node.port.postMessage JSON.stringify
         name: "cancel_beeps"
@@ -164,16 +165,23 @@ class MyWorkletProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.beeps = [] ;
+    this.voices = [] ;
     this.last = 0 ;
     this.port.onmessage = (event) => {
       let data = JSON.parse(event.data) ;
       if (data.name == "cancel_beeps")
       {
         this.beeps = [] ;
+        this.voices = [] ;
+        this.last = 0 ;
       }
       else if (data.name == "beep")
       {
         let seq = data.sequence ;
+        if (!Array.isArray(seq) || seq.length == 0)
+        {
+          return ;
+        }
         for (let i=0;i<seq.length;i++)
         {
           let note = seq[i] ;
@@ -184,6 +192,7 @@ class MyWorkletProcessor extends AudioWorkletProcessor {
 
           if (note.loopto != null)
           {
+            note.loopToIndex = note.loopto ;
             note.loopto = seq[note.loopto] ;
           }
 
@@ -191,6 +200,7 @@ class MyWorkletProcessor extends AudioWorkletProcessor {
           note.time = 0 ;
         }
 
+        this.voices.push({ seq: seq, index: 0, loopCounts: Object.create(null) }) ;
         this.beeps.push(seq[0]) ;
       }
     } ;
@@ -198,6 +208,10 @@ class MyWorkletProcessor extends AudioWorkletProcessor {
 
   process(inputs, outputs, parameters) {
     var output = outputs[0] ;
+    if (output == null)
+    {
+      return true ;
+    }
     var phase ;
     for (var i=0;i<output.length;i++)
     {
@@ -216,6 +230,7 @@ class MyWorkletProcessor extends AudioWorkletProcessor {
           let sig = 0 ;
           for (var k=this.beeps.length-1;k>=0;k--)
           {
+            let voice = this.voices[k] ;
             let b = this.beeps[k];
             let volume = b.volume ;
             if (b.time/b.duration>b.span)
@@ -244,57 +259,50 @@ class MyWorkletProcessor extends AudioWorkletProcessor {
             if (b.time>=b.duration)
             {
               b.time = 0 ;
+              let nextIndex = voice.index + 1 ;
               if (b.loopto != null)
               {
+                let markerIndex = voice.index ;
                 if (b.repeats != null && b.repeats>0)
                 {
-                  if (b.loopcount == null)
+                  let count = (voice.loopCounts[markerIndex] || 0) + 1 ;
+                  voice.loopCounts[markerIndex] = count ;
+                  if (count >= b.repeats)
                   {
-                    b.loopcount = 0 ;
-                  }
-                  b.loopcount++ ;
-                  if (b.loopcount>=b.repeats)
-                  {
-                    b.loopcount = 0 ;
-                    if (b.next != null)
-                    {
-                      b.next.phase = b.phase ;
-                      b = b.next ;
-                      this.beeps[k] = b ;
-                    }
-                    else
-                    {
-                      this.beeps.splice(k,1) ;
-                    }
+                    delete voice.loopCounts[markerIndex] ;
                   }
                   else
                   {
-                    b.loopto.phase = b.phase ;
-                    b = b.loopto ;
-                    this.beeps[k] = b ;
+                    nextIndex = b.loopToIndex ;
                   }
                 }
                 else
                 {
-                  b.loopto.phase = b.phase ;
-                  b = b.loopto ;
-                  this.beeps[k] = b ;
+                  nextIndex = b.loopToIndex ;
                 }
               }
-              else if (b.next != null)
+
+              let next = voice.seq[nextIndex] ;
+              if (next != null)
               {
-                b.next.phase = b.phase ;
-                b = b.next ;
-                this.beeps[k] = b ;
+                next.phase = b.phase ;
+                next.time = 0 ;
+                voice.index = nextIndex ;
+                this.beeps[k] = next ;
               }
               else
               {
                 this.beeps.splice(k,1) ;
+                this.voices.splice(k,1) ;
               }
             }
           }
           this.last = this.last*.9+sig*.1 ;
           channel[j] = this.last ;
+          if (this.beeps.length == 0)
+          {
+            this.last = 0 ;
+          }
         }
       }
     }

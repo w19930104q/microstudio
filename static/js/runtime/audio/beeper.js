@@ -152,7 +152,7 @@ this.Beeper = (function() {
           }
       }
     }
-    if (loops.length > 0 && sequence.length > 0) {
+    while (loops.length > 0 && sequence.length > 0) {
       lop = loops.splice(loops.length - 1, 1)[0];
       sequence.push({
         frequency: 440,
