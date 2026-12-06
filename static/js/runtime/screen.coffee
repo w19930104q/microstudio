@@ -268,6 +268,26 @@ class @Screen
   updateScreenTransform:()->
     @screen_transform = @translation_x != 0 or @translation_y != 0 or @scale_x != 1 or @scale_y != 1 or @rotation != 0
 
+  # Applies the inverse of the current screen transform to input coordinates
+  # (mouse/touch), so that the returned point is the world position actually
+  # appearing under the given untransformed screen position.
+  inverseTransformPoint:(x,y)->
+    if @screen_transform
+      x -= @translation_x
+      y -= @translation_y
+      x /= @scale_x
+      y /= @scale_y
+      if @rotation != 0
+        r = @rotation/180*Math.PI
+        cos = Math.cos r
+        sin = Math.sin r
+        nx = x*cos+y*sin
+        ny = -x*sin+y*cos
+        x = nx
+        y = ny
+    x: x
+    y: y
+
   setDrawAnchor:(@anchor_x,@anchor_y)->
     @anchor_x = 0 if typeof @anchor_x != "number"
     @anchor_y = 0 if typeof @anchor_y != "number"
@@ -757,6 +777,9 @@ class @Screen
       min = Math.min @canvas.clientWidth,@canvas.clientHeight
       x = (t.clientX-b.left-@canvas.clientWidth/2)/min*200
       y = (@canvas.clientHeight/2-(t.clientY-b.top))/min*200
+      p = @inverseTransformPoint x,y
+      x = p.x
+      y = p.y
       @touches[t.identifier] =
         x: x
         y: y
@@ -776,6 +799,9 @@ class @Screen
         min = Math.min @canvas.clientWidth,@canvas.clientHeight
         x = (t.clientX-b.left-@canvas.clientWidth/2)/min*200
         y = (@canvas.clientHeight/2-(t.clientY-b.top))/min*200
+        p = @inverseTransformPoint x,y
+        x = p.x
+        y = p.y
         @touches[t.identifier].x = x
         @touches[t.identifier].y = y
         @mouse.x = x
@@ -801,6 +827,9 @@ class @Screen
     min = Math.min @canvas.clientWidth,@canvas.clientHeight
     x = (event.clientX-b.left-@canvas.clientWidth/2)/min*200
     y = (@canvas.clientHeight/2-(event.clientY-b.top))/min*200
+    p = @inverseTransformPoint x,y
+    x = p.x
+    y = p.y
     @touches["mouse"] =
       x: x
       y: y
@@ -822,6 +851,9 @@ class @Screen
     min = Math.min @canvas.clientWidth,@canvas.clientHeight
     x = (event.clientX-b.left-@canvas.clientWidth/2)/min*200
     y = (@canvas.clientHeight/2-(event.clientY-b.top))/min*200
+    p = @inverseTransformPoint x,y
+    x = p.x
+    y = p.y
     if @touches["mouse"]?
       @touches["mouse"].x = x
       @touches["mouse"].y = y
@@ -838,6 +870,9 @@ class @Screen
     min = Math.min @canvas.clientWidth,@canvas.clientHeight
     x = (event.clientX-b.left-@canvas.clientWidth/2)/min*200
     y = (@canvas.clientHeight/2-(event.clientY-b.top))/min*200
+    p = @inverseTransformPoint x,y
+    x = p.x
+    y = p.y
 
     @mouse.x = x
     @mouse.y = y

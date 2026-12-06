@@ -417,6 +417,32 @@ this.Screen = class Screen {
     return this.screen_transform = this.translation_x !== 0 || this.translation_y !== 0 || this.scale_x !== 1 || this.scale_y !== 1 || this.rotation !== 0;
   }
 
+  // Applies the inverse of the current screen transform to input coordinates
+  // (mouse/touch), so that the returned point is the world position actually
+  // appearing under the given untransformed screen position.
+  inverseTransformPoint(x, y) {
+    var cos, nx, ny, r, sin;
+    if (this.screen_transform) {
+      x -= this.translation_x;
+      y -= this.translation_y;
+      x /= this.scale_x;
+      y /= this.scale_y;
+      if (this.rotation !== 0) {
+        r = this.rotation / 180 * Math.PI;
+        cos = Math.cos(r);
+        sin = Math.sin(r);
+        nx = x * cos + y * sin;
+        ny = -x * sin + y * cos;
+        x = nx;
+        y = ny;
+      }
+    }
+    return {
+      x: x,
+      y: y
+    };
+  }
+
   setDrawAnchor(anchor_x, anchor_y) {
     this.anchor_x = anchor_x;
     this.anchor_y = anchor_y;
@@ -1001,7 +1027,7 @@ this.Screen = class Screen {
   }
 
   touchStart(event) {
-    var b, i, j, min, ref, t, x, y;
+    var b, i, j, min, p, ref, t, x, y;
     event.preventDefault();
     event.stopPropagation();
     b = this.canvas.getBoundingClientRect();
@@ -1010,6 +1036,9 @@ this.Screen = class Screen {
       min = Math.min(this.canvas.clientWidth, this.canvas.clientHeight);
       x = (t.clientX - b.left - this.canvas.clientWidth / 2) / min * 200;
       y = (this.canvas.clientHeight / 2 - (t.clientY - b.top)) / min * 200;
+      p = this.inverseTransformPoint(x, y);
+      x = p.x;
+      y = p.y;
       this.touches[t.identifier] = {
         x: x,
         y: y
@@ -1023,7 +1052,7 @@ this.Screen = class Screen {
   }
 
   touchMove(event) {
-    var b, i, j, min, ref, t, x, y;
+    var b, i, j, min, p, ref, t, x, y;
     event.preventDefault();
     event.stopPropagation();
     b = this.canvas.getBoundingClientRect();
@@ -1033,6 +1062,9 @@ this.Screen = class Screen {
         min = Math.min(this.canvas.clientWidth, this.canvas.clientHeight);
         x = (t.clientX - b.left - this.canvas.clientWidth / 2) / min * 200;
         y = (this.canvas.clientHeight / 2 - (t.clientY - b.top)) / min * 200;
+        p = this.inverseTransformPoint(x, y);
+        x = p.x;
+        y = p.y;
         this.touches[t.identifier].x = x;
         this.touches[t.identifier].y = y;
         this.mouse.x = x;
@@ -1058,12 +1090,15 @@ this.Screen = class Screen {
   }
 
   mouseDown(event) {
-    var b, min, x, y;
+    var b, min, p, x, y;
     this.mousepressed = true;
     b = this.canvas.getBoundingClientRect();
     min = Math.min(this.canvas.clientWidth, this.canvas.clientHeight);
     x = (event.clientX - b.left - this.canvas.clientWidth / 2) / min * 200;
     y = (this.canvas.clientHeight / 2 - (event.clientY - b.top)) / min * 200;
+    p = this.inverseTransformPoint(x, y);
+    x = p.x;
+    y = p.y;
     this.touches["mouse"] = {
       x: x,
       y: y
@@ -1086,12 +1121,15 @@ this.Screen = class Screen {
   }
 
   mouseMove(event) {
-    var b, min, x, y;
+    var b, min, p, x, y;
     event.preventDefault();
     b = this.canvas.getBoundingClientRect();
     min = Math.min(this.canvas.clientWidth, this.canvas.clientHeight);
     x = (event.clientX - b.left - this.canvas.clientWidth / 2) / min * 200;
     y = (this.canvas.clientHeight / 2 - (event.clientY - b.top)) / min * 200;
+    p = this.inverseTransformPoint(x, y);
+    x = p.x;
+    y = p.y;
     if (this.touches["mouse"] != null) {
       this.touches["mouse"].x = x;
       this.touches["mouse"].y = y;
@@ -1102,12 +1140,15 @@ this.Screen = class Screen {
   }
 
   mouseUp(event) {
-    var b, min, x, y;
+    var b, min, p, x, y;
     delete this.touches["mouse"];
     b = this.canvas.getBoundingClientRect();
     min = Math.min(this.canvas.clientWidth, this.canvas.clientHeight);
     x = (event.clientX - b.left - this.canvas.clientWidth / 2) / min * 200;
     y = (this.canvas.clientHeight / 2 - (event.clientY - b.top)) / min * 200;
+    p = this.inverseTransformPoint(x, y);
+    x = p.x;
+    y = p.y;
     this.mouse.x = x;
     this.mouse.y = y;
     switch (event.button) {
