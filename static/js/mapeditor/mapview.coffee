@@ -206,6 +206,10 @@ class @MapView
     if key != @content_key
       @content_key = key
       @viewport.fit()
+    if @restore_state?
+      @viewport.setState @restore_state
+      @viewport.applyState()
+      @restore_state = null
 
   viewChanged:()->
     if @last_mouse_event? and not @mousepressed
@@ -441,6 +445,9 @@ class @MapView
     return if @viewport.mouseMove(event)
     return if not @editable
 
+    b = @canvas.getBoundingClientRect()
+    @viewport.setAnchor event.clientX-b.left,event.clientY-b.top
+
     @last_mouse_event =
       clientX: event.clientX
       clientY: event.clientY
@@ -532,10 +539,15 @@ class @MapView
         @map.view_state.key = @content_key
       @map = map
       if @map.view_state?
-        @viewport.setState @map.view_state
-        @content_key = @map.view_state.key
+        if not @map.view_state.key? or @map.view_state.key == @getContentKey()
+          @restore_state = @map.view_state
+          @content_key = @map.view_state.key or @getContentKey()
+        else
+          @content_key = null
+          @restore_state = null
       else
         @content_key = null
+        @restore_state = null
       @selection = null
       @floating_selection = null
     @windowResized()

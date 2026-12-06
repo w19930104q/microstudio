@@ -91,10 +91,15 @@ class @SpriteView
 
   restoreZoom:()->
     if @sprite.zoom?
-      @viewport.setState @sprite.zoom
-      @content_key = @sprite.zoom.key
+      if @sprite.zoom.key? and @sprite.zoom.key != @getContentKey()
+        @content_key = null
+        @restore_state = null
+        return
+      @restore_state = @sprite.zoom
+      @content_key = @sprite.zoom.key or @getContentKey()
     else
       @content_key = null
+      @restore_state = null
 
   getContentKey:()->
     "#{@sprite.width},#{@sprite.height},#{@tile}"
@@ -111,6 +116,10 @@ class @SpriteView
     if key != @content_key
       @content_key = key
       @viewport.fit()
+    if @restore_state?
+      @viewport.setState @restore_state
+      @viewport.applyState()
+      @restore_state = null
 
   viewChanged:()->
     if @last_mouse_event? and not @mousepressed
@@ -481,6 +490,9 @@ class @SpriteView
   mouseMove:(event)->
     return if @viewport.mouseMove(event)
     return if not @editable or not @sprite?
+
+    b = @canvas.getBoundingClientRect()
+    @viewport.setAnchor event.clientX-b.left,event.clientY-b.top
 
     @last_mouse_event =
       clientX: event.clientX

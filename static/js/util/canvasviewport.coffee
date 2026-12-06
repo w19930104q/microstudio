@@ -12,6 +12,9 @@ class @CanvasViewport
     @ratio = 1
     @margin = 40
     @max_zoom = 64
+    @fit_view = true
+    @anchor_x = .5
+    @anchor_y = .5
 
     @container.addEventListener "wheel",((e)=>@mouseWheel(e)),{ passive: false }
 
@@ -43,9 +46,11 @@ class @CanvasViewport
     return false if w <= 0 or h <= 0
     ratio = window.devicePixelRatio or 1
     if w != @width or h != @height or ratio != @ratio
+      old_anchor_x = 0
+      old_anchor_y = 0
       if @width > 0
-        @offset_x += (w-@width)/2
-        @offset_y += (h-@height)/2
+        old_anchor_x = @width*@anchor_x
+        old_anchor_y = @height*@anchor_y
       @width = w
       @height = h
       @ratio = ratio
@@ -53,10 +58,18 @@ class @CanvasViewport
       @canvas.height = Math.round(h*ratio)
       @canvas.style.width = "#{w}px"
       @canvas.style.height = "#{h}px"
-      @clampOffset()
+
+      if @pending_state?
+        return true
+      else if @fit_view
+        @fit()
+      else
+        @anchorTo old_anchor_x,old_anchor_y
+        @clampOffset()
     true
 
   setContent:(@content_x,@content_y,@content_width,@content_height)->
+    @applyState()
 
   fitZoom:()->
     w = Math.max(1,@width-@margin*2)
@@ -76,15 +89,20 @@ class @CanvasViewport
     @zoom = @fitZoom()
     @offset_x = @width/2-(@content_x+@content_width/2)*@zoom
     @offset_y = @height/2-(@content_y+@content_height/2)*@zoom
+    @fit_view = true
+    @anchor_x = .5
+    @anchor_y = .5
 
   zoomAt:(factor,x,y)->
     zoom = Math.max(@minZoom(),Math.min(@maxZoom(),@zoom*factor))
     return if zoom == @zoom
     wx = (x-@offset_x)/@zoom
     wy = (y-@offset_y)/@zoom
+    @setAnchor x,y
     @zoom = zoom
     @offset_x = x-wx*@zoom
     @offset_y = y-wy*@zoom
+    @fit_view = false
     @clampOffset() if not @containsWorld(wx,wy)
     @changed()
 
@@ -96,6 +114,7 @@ class @CanvasViewport
     oy = @offset_y
     @offset_x += dx
     @offset_y += dy
+    @fit_view = false
     @clampOffset(ox,oy)
     @changed()
 
@@ -120,15 +139,71 @@ class @CanvasViewport
     @listener.viewChanged()
 
   getState:()->
-    zoom: @zoom
-    offset_x: @offset_x
-    offset_y: @offset_y
+    x = @width*@anchor_x
+    y = @height*@anchor_y
+    wx = (x-@offset_x)/@zoom
+    wy = (y-@offset_y)/@zoom
+
+    state =
+      version: 2
+      fit: @fit_view
+      zoom: @zoom
+      offset_x: @offset_x
+      offset_y: @offset_y
+      world_x: wx
+      world_y: wy
+      anchor_x: @anchor_x
+      anchor_y: @anchor_y
+
+    if @fit_view
+      delete state.world_x
+      delete state.world_y
+      delete state.anchor_x
+      delete state.anchor_y
+
+    state
 
   setState:(state)->
-    @zoom = state.zoom
-    @offset_x = state.offset_x
-    @offset_y = state.offset_y
-    @clampOffset()
+    @pending_state = state
+
+  applyState:()->
+    return unless @pending_state? and @width > 0
+    state = @pending_state
+
+    if state.version == 2
+      @zoom = state.zoom
+      @fit_view = state.fit == true
+      if @fit_view
+        @fit()
+      else
+        @anchor_x = state.anchor_x
+        @anchor_y = state.anchor_y
+        x = state.anchor_x*@width
+        y = state.anchor_y*@height
+        @offset_x = x-state.world_x*@zoom
+        @offset_y = y-state.world_y*@zoom
+        @clampOffset()
+    else
+      @fit_view = false
+      @anchor_x = .5
+      @anchor_y = .5
+      @zoom = state.zoom
+      @offset_x = state.offset_x
+      @offset_y = state.offset_y
+      @clampOffset()
+
+    @pending_state = null
+
+  setAnchor:(x,y)->
+    return unless @width > 0 and @height > 0
+    @anchor_x = Math.max(0,Math.min(1,x/@width))
+    @anchor_y = Math.max(0,Math.min(1,y/@height))
+
+  anchorTo:(old_x,old_y)->
+    x = @width*@anchor_x
+    y = @height*@anchor_y
+    @offset_x = @offset_x+x-old_x
+    @offset_y = @offset_y+y-old_y
 
   setTransform:(context)->
     context.setTransform @ratio*@zoom,0,0,@ratio*@zoom,@ratio*@offset_x,@ratio*@offset_y

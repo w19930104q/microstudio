@@ -293,7 +293,12 @@ this.MapView = class MapView {
     key = this.getContentKey();
     if (key !== this.content_key) {
       this.content_key = key;
-      return this.viewport.fit();
+      this.viewport.fit();
+    }
+    if (this.restore_state != null) {
+      this.viewport.setState(this.restore_state);
+      this.viewport.applyState();
+      return this.restore_state = null;
     }
   }
 
@@ -550,13 +555,15 @@ this.MapView = class MapView {
   }
 
   mouseMove(event) {
-    var cx, cy, pos, was_over, x, y;
+    var b, cx, cy, pos, was_over, x, y;
     if (this.viewport.mouseMove(event)) {
       return;
     }
     if (!this.editable) {
       return;
     }
+    b = this.canvas.getBoundingClientRect();
+    this.viewport.setAnchor(event.clientX - b.left, event.clientY - b.top);
     this.last_mouse_event = {
       clientX: event.clientX,
       clientY: event.clientY
@@ -656,10 +663,16 @@ this.MapView = class MapView {
       }
       this.map = map;
       if (this.map.view_state != null) {
-        this.viewport.setState(this.map.view_state);
-        this.content_key = this.map.view_state.key;
+        if ((this.map.view_state.key == null) || this.map.view_state.key === this.getContentKey()) {
+          this.restore_state = this.map.view_state;
+          this.content_key = this.map.view_state.key || this.getContentKey();
+        } else {
+          this.content_key = null;
+          this.restore_state = null;
+        }
       } else {
         this.content_key = null;
+        this.restore_state = null;
       }
       this.selection = null;
       this.floating_selection = null;

@@ -15,6 +15,9 @@ this.CanvasViewport = class CanvasViewport {
     this.ratio = 1;
     this.margin = 40;
     this.max_zoom = 64;
+    this.fit_view = true;
+    this.anchor_x = .5;
+    this.anchor_y = .5;
     this.container.addEventListener("wheel", ((e) => {
       return this.mouseWheel(e);
     }), {
@@ -57,9 +60,12 @@ this.CanvasViewport = class CanvasViewport {
     }
     ratio = window.devicePixelRatio || 1;
     if (w !== this.width || h !== this.height || ratio !== this.ratio) {
+      var old_anchor_x, old_anchor_y;
+      old_anchor_x = 0;
+      old_anchor_y = 0;
       if (this.width > 0) {
-        this.offset_x += (w - this.width) / 2;
-        this.offset_y += (h - this.height) / 2;
+        old_anchor_x = this.width * this.anchor_x;
+        old_anchor_y = this.height * this.anchor_y;
       }
       this.width = w;
       this.height = h;
@@ -68,7 +74,14 @@ this.CanvasViewport = class CanvasViewport {
       this.canvas.height = Math.round(h * ratio);
       this.canvas.style.width = `${w}px`;
       this.canvas.style.height = `${h}px`;
-      this.clampOffset();
+      if (this.pending_state != null) {
+        return true;
+      } else if (this.fit_view) {
+        this.fit();
+      } else {
+        this.anchorTo(old_anchor_x, old_anchor_y);
+        this.clampOffset();
+      }
     }
     return true;
   }
@@ -78,6 +91,7 @@ this.CanvasViewport = class CanvasViewport {
     this.content_y = content_y;
     this.content_width = content_width;
     this.content_height = content_height;
+    return this.applyState();
   }
 
   fitZoom() {
@@ -102,7 +116,10 @@ this.CanvasViewport = class CanvasViewport {
   fit() {
     this.zoom = this.fitZoom();
     this.offset_x = this.width / 2 - (this.content_x + this.content_width / 2) * this.zoom;
-    return this.offset_y = this.height / 2 - (this.content_y + this.content_height / 2) * this.zoom;
+    this.offset_y = this.height / 2 - (this.content_y + this.content_height / 2) * this.zoom;
+    this.fit_view = true;
+    this.anchor_x = .5;
+    this.anchor_y = .5;
   }
 
   zoomAt(factor, x, y) {
@@ -113,9 +130,11 @@ this.CanvasViewport = class CanvasViewport {
     }
     wx = (x - this.offset_x) / this.zoom;
     wy = (y - this.offset_y) / this.zoom;
+    this.setAnchor(x, y);
     this.zoom = zoom;
     this.offset_x = x - wx * this.zoom;
     this.offset_y = y - wy * this.zoom;
+    this.fit_view = false;
     if (!this.containsWorld(wx, wy)) {
       this.clampOffset();
     }
@@ -132,6 +151,7 @@ this.CanvasViewport = class CanvasViewport {
     oy = this.offset_y;
     this.offset_x += dx;
     this.offset_y += dy;
+    this.fit_view = false;
     this.clampOffset(ox, oy);
     return this.changed();
   }
@@ -164,18 +184,81 @@ this.CanvasViewport = class CanvasViewport {
   }
 
   getState() {
-    return {
+    var state, wx, wy, x, y;
+    x = this.width * this.anchor_x;
+    y = this.height * this.anchor_y;
+    wx = (x - this.offset_x) / this.zoom;
+    wy = (y - this.offset_y) / this.zoom;
+    state = {
+      version: 2,
+      fit: this.fit_view,
       zoom: this.zoom,
       offset_x: this.offset_x,
-      offset_y: this.offset_y
+      offset_y: this.offset_y,
+      world_x: wx,
+      world_y: wy,
+      anchor_x: this.anchor_x,
+      anchor_y: this.anchor_y
     };
+    if (this.fit_view) {
+      delete state.world_x;
+      delete state.world_y;
+      delete state.anchor_x;
+      delete state.anchor_y;
+    }
+    return state;
   }
 
   setState(state) {
-    this.zoom = state.zoom;
-    this.offset_x = state.offset_x;
-    this.offset_y = state.offset_y;
-    return this.clampOffset();
+    return this.pending_state = state;
+  }
+
+  applyState() {
+    var state, x, y;
+    if (!((this.pending_state != null) && this.width > 0)) {
+      return;
+    }
+    state = this.pending_state;
+    if (state.version === 2) {
+      this.zoom = state.zoom;
+      this.fit_view = state.fit === true;
+      if (this.fit_view) {
+        this.fit();
+      } else {
+        this.anchor_x = state.anchor_x;
+        this.anchor_y = state.anchor_y;
+        x = state.anchor_x * this.width;
+        y = state.anchor_y * this.height;
+        this.offset_x = x - state.world_x * this.zoom;
+        this.offset_y = y - state.world_y * this.zoom;
+        this.clampOffset();
+      }
+    } else {
+      this.fit_view = false;
+      this.anchor_x = .5;
+      this.anchor_y = .5;
+      this.zoom = state.zoom;
+      this.offset_x = state.offset_x;
+      this.offset_y = state.offset_y;
+      this.clampOffset();
+    }
+    return this.pending_state = null;
+  }
+
+  setAnchor(x, y) {
+    if (!(this.width > 0 && this.height > 0)) {
+      return;
+    }
+    this.anchor_x = Math.max(0, Math.min(1, x / this.width));
+    return this.anchor_y = Math.max(0, Math.min(1, y / this.height));
+  }
+
+  anchorTo(old_x, old_y) {
+    var x, y;
+    x = this.width * this.anchor_x;
+    y = this.height * this.anchor_y;
+    this.offset_x = this.offset_x + x - old_x;
+    return this.offset_y = this.offset_y + y - old_y;
   }
 
   setTransform(context) {

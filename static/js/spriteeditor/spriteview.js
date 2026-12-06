@@ -115,10 +115,15 @@ this.SpriteView = class SpriteView {
 
   restoreZoom() {
     if (this.sprite.zoom != null) {
-      this.viewport.setState(this.sprite.zoom);
-      return this.content_key = this.sprite.zoom.key;
+      if ((this.sprite.zoom.key != null) && this.sprite.zoom.key !== this.getContentKey()) {
+        this.content_key = null;
+        return this.restore_state = null;
+      }
+      this.restore_state = this.sprite.zoom;
+      return this.content_key = this.sprite.zoom.key || this.getContentKey();
     } else {
-      return this.content_key = null;
+      this.content_key = null;
+      return this.restore_state = null;
     }
   }
 
@@ -138,7 +143,12 @@ this.SpriteView = class SpriteView {
     key = this.getContentKey();
     if (key !== this.content_key) {
       this.content_key = key;
-      return this.viewport.fit();
+      this.viewport.fit();
+    }
+    if (this.restore_state != null) {
+      this.viewport.setState(this.restore_state);
+      this.viewport.applyState();
+      return this.restore_state = null;
     }
   }
 
@@ -570,13 +580,15 @@ this.SpriteView = class SpriteView {
   }
 
   mouseMove(event) {
-    var context, cx, cy, pos, was_over, x, y;
+    var b, context, cx, cy, pos, was_over, x, y;
     if (this.viewport.mouseMove(event)) {
       return;
     }
     if (!this.editable || (this.sprite == null)) {
       return;
     }
+    b = this.canvas.getBoundingClientRect();
+    this.viewport.setAnchor(event.clientX - b.left, event.clientY - b.top);
     this.last_mouse_event = {
       clientX: event.clientX,
       clientY: event.clientY
